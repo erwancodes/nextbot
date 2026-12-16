@@ -50,10 +50,10 @@ export function createCodeReader(codes, onCode) {
 // Les cinq canards : [x, y, z] dans le monde. Tous accessibles à pied.
 const { x0, z0 } = BUILDING;
 export const DUCKS = [
-  [center(5), 1.4, center(4)], // sur une caisse, au nord-ouest
-  [center(4) + 0.5, 0, center(23) + 0.5], // caché entre les murs en U, au sud-ouest
-  [center(11), 0, center(17)], // dans une pièce du rez-de-chaussée de l'immeuble
-  [76, FLOORS[3], 72], // au 3e étage, dans un coin
+  [center(8), 1.4, center(2)], // sur une caisse, au nord-ouest
+  [center(1), 0, center(38)], // caché dans le couloir le long du mur, au sud-ouest
+  [x0 + 6, 0, z0 + 26], // dans une pièce du rez-de-chaussée de l'immeuble
+  [x0 + 36, FLOORS[3], z0 + 28], // au 3e étage, dans un coin
   [x0 + 1.6, BUILDING_H, z0 + 1.6], // sur le toit, loin de l'héliport
 ];
 

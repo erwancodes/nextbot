@@ -125,7 +125,7 @@ export function createWorldSecrets(scene, found) {
   // Murs du bord : intérieur à 4 et à SIZE - 4.
   const tags = [
     [['↑ ↑ ↓ ↓ ← → ← →', 'B  A'], '#ff4fd8', [30, 3, 4.02], 0],
-    [['COIN COIN', '× 5'], '#ffd21f', [4.02, 3, 38], Math.PI / 2],
+    [['COIN COIN', '× 5'], '#ffd21f', [4.02, 3, 54], Math.PI / 2],
     [['TAPE :', 'L _ N E  ·  8 B _ T  ·  M _ T R _ X'], '#5cf2ff', [62, 3, SIZE_Z - 4.02], Math.PI],
     [['LA NUIT,', 'REGARDE LA LUNE…'], '#ffffff', [SIZE_X - 4.02, 3, 62], -Math.PI / 2],
     [['ROMAIN', 'ÉTAIT LÀ'], '#7dff6b', [96, 3, 4.02], 0],

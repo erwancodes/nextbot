@@ -98,8 +98,8 @@ export function createSky(scene, { hemi, sun }) {
       top.copy(DAY.top).lerp(NIGHT.top, n);
       bottom.copy(DAY.bottom).lerp(NIGHT.bottom, n).lerp(DUSK, dusk * 0.55);
       scene.fog.color.copy(bottom);
-      scene.fog.near = lerp(25, 6, n);
-      scene.fog.far = lerp(115, 62, n);
+      scene.fog.near = lerp(30, 8, n);
+      scene.fog.far = lerp(135, 70, n);
       hemi.intensity = lerp(1.7, 0.32, n);
       hemi.color.copy(DAY.hemiSky).lerp(NIGHT.hemiSky, n);
       hemi.groundColor.copy(DAY.hemiGround).lerp(NIGHT.hemiGround, n);
