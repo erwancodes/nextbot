@@ -14,6 +14,8 @@ import { nightAt } from './cycle.js';
 import { createSynth } from './synth.js';
 import { CODES, EGGS, UFO, createCodeReader, isCreator } from './eggs.js';
 import { confetti, createMatrixRain, createWorldSecrets, makeCrown } from './secrets.js';
+import { buildStreet, makeEmote } from './vibe.js';
+import { BOOST, BOOST_MS, DASH, EMOTES, EMOTE_MS, JUMP_POWER, onBoostPad, onJumpPad } from './street.js';
 
 const $ = (id) => document.getElementById(id);
 const WALK = 6.5, SPRINT = 11.5, GRAVITY = 24, JUMP = 9, RADIUS = 0.4;
@@ -24,11 +26,11 @@ const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true })
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0x9fb0bd, 30, 135);
+scene.fog = new THREE.Fog(0xa8e4ff, 30, 135);
 const camera = new THREE.PerspectiveCamera(78, 1, 0.1, 200);
 camera.rotation.order = 'YXZ';
 
-const hemi = new THREE.HemisphereLight(0xdfeaf2, 0x5d6650, 1.7);
+const hemi = new THREE.HemisphereLight(0xf2ecff, 0x6a4f8f, 1.7);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0d0, 2.2);
 sun.position.set(SIZE_X / 2 + 45, 70, SIZE_Z / 2 + 25);
@@ -45,52 +47,16 @@ torch.position.set(0.25, -0.2, 0);
 torch.target.position.set(0, -0.5, -10);
 camera.add(torch, torch.target);
 
-const groundTex = canvasTexture(256, (g, s) => {
-  speckle(g, s, '#6f7a52', 2500, .12);
-  g.strokeStyle = 'rgba(0,0,0,.13)'; g.lineWidth = 2; g.strokeRect(0, 0, s, s);
-}, COLS, ROWS);
-const wallTex = canvasTexture(256, (g, s) => {
-  speckle(g, s, '#b9b3a6', 1500, .1);
-  g.strokeStyle = 'rgba(0,0,0,.28)'; g.lineWidth = 3;
-  for (let y = 0; y < 4; y++) {
-    g.strokeRect(-4, y * 64, s + 8, 64);
-    for (let x = 0; x < 3; x++) {
-      const px = x * 128 + (y % 2) * 64;
-      g.beginPath(); g.moveTo(px, y * 64); g.lineTo(px, y * 64 + 64); g.stroke();
-    }
-  }
-});
-const crateTex = canvasTexture(128, (g, s) => {
-  speckle(g, s, '#b5732f', 500, .12);
-  g.strokeStyle = '#6b3f14'; g.lineWidth = 12; g.strokeRect(6, 6, s - 12, s - 12);
-  g.beginPath(); g.moveTo(6, 6); g.lineTo(s - 6, s - 6); g.stroke();
-});
-
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(SIZE_X, SIZE_Z), new THREE.MeshLambertMaterial({ map: groundTex }));
-ground.rotation.x = -Math.PI / 2;
-ground.position.set(SIZE_X / 2, 0, SIZE_Z / 2);
-ground.receiveShadow = true;
-scene.add(ground);
-
-function addBoxes(char, height, map) {
-  const cells = [];
-  GRID.forEach((row, z) => [...row].forEach((c, x) => c === char && cells.push([x, z])));
-  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(CELL, height, CELL), new THREE.MeshLambertMaterial({ map }), cells.length);
-  const m = new THREE.Matrix4();
-  cells.forEach(([x, z], i) => mesh.setMatrixAt(i, m.makeTranslation(center(x), height / 2, center(z))));
-  mesh.castShadow = mesh.receiveShadow = true;
-  scene.add(mesh);
-}
-addBoxes('#', WALL_H, wallTex);
-addBoxes('c', CRATE_H, crateTex);
+// Sol peint, murs colorés, néons, panneaux, trampolines, boosts et pièces (vibe.js).
+const street = buildStreet(scene);
 
 // ---------- Immeuble ----------
 const padLights = [];
 {
   const lambert = (o) => new THREE.MeshLambertMaterial(o);
   const brick = canvasTexture(256, (g, s) => {
-    speckle(g, s, '#9c5f49', 1500, .09);
-    g.strokeStyle = 'rgba(225,205,180,.3)'; g.lineWidth = 2;
+    speckle(g, s, '#ff5d8f', 1500, .09);
+    g.strokeStyle = 'rgba(255,230,245,.45)'; g.lineWidth = 2;
     for (let y = 0; y < 8; y++) {
       g.strokeRect(-4, y * 32, s + 8, 32);
       for (let x = 0; x < 4; x++) {
@@ -100,25 +66,25 @@ const padLights = [];
     }
   }, .5, .5);
   const tiles = canvasTexture(128, (g, s) => {
-    speckle(g, s, '#8f8a80', 300, .08);
-    g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(0, 0, s / 2, s / 2); g.fillRect(s / 2, s / 2, s / 2, s / 2);
+    speckle(g, s, '#f3eaff', 300, .06);
+    g.fillStyle = 'rgba(124,92,255,.35)'; g.fillRect(0, 0, s / 2, s / 2); g.fillRect(s / 2, s / 2, s / 2, s / 2);
   }, .25, .25);
-  const plaster = lambert({ color: 0xc2b59f, emissive: 0x2a2620 });
-  const cream = lambert({ color: 0xcfc4b0 });
-  const ceiling = lambert({ color: 0xd8d2c6, emissive: 0x5a554a });
+  const plaster = lambert({ color: 0xffc2e0, emissive: 0x2a1426 });
+  const cream = lambert({ color: 0xfff0c2 });
+  const ceiling = lambert({ color: 0xe8e0ff, emissive: 0x4a3f6a });
   const all = (m) => [m, m, m];
 
   // Matériaux par type de boîte : [côtés, dessus, dessous]
   const looks = {
     plaster: all(plaster),
     slab: [cream, lambert({ map: tiles }), ceiling],
-    brick: all(lambert({ map: brick, emissive: 0x1c1310 })),
-    rail: all(lambert({ color: 0x3d4650 })),
-    shed: all(lambert({ color: 0x8d5643 })),
-    edge: all(lambert({ color: 0x6b6a67 })),
-    vent: all(lambert({ color: 0xa9adb0 })),
-    pad: all(lambert({ color: 0x54585c })),
-    step: [lambert({ color: 0x8b857b }), lambert({ color: 0xb3ada1 }), cream],
+    brick: all(lambert({ map: brick, emissive: 0x2a0d18 })),
+    rail: all(lambert({ color: 0x00d8ff, emissive: 0x004455 })),
+    shed: all(lambert({ color: 0xb4ff39 })),
+    edge: all(lambert({ color: 0x7c5cff })),
+    vent: all(lambert({ color: 0xffcf1f })),
+    pad: all(lambert({ color: 0x2a1f4d })),
+    step: [lambert({ color: 0xa855f7 }), lambert({ color: 0xffd1ec }), cream],
   };
 
   for (const kind of Object.keys(looks).filter((k) => k !== 'step')) mergeBoxes(scene, BOXES.filter((b) => b.kind === kind), looks[kind]);
@@ -285,6 +251,13 @@ function toggleMoon() {
   unlock('lune');
   addFeed(gravityScale < 1 ? '🌕 Gravité lunaire ! (retape lune pour revenir)' : '🌍 Retour sur Terre');
 }
+function toggleSkibidi() {
+  fun.skibidi = !fun.skibidi;
+  unlock('skibidi');
+  document.body.classList.toggle('skibidi', fun.skibidi);
+  if (fun.skibidi) { banner('SKIBIDI MODE', 'les couleurs sont cramées fr', 'party'); synth.boing(); confetti($('confetti'), 60); }
+  else addFeed('🚽 Skibidi mode désactivé (retape skibidi)');
+}
 function toggleMatrix() {
   matrix.toggle();
   unlock('matrix');
@@ -300,7 +273,7 @@ function toggleDuck() {
   $('cross').classList.toggle('duck', fun.duck);
   addFeed(fun.duck ? '🦆 Mode canard : chaque tir fait coin coin' : '🦆 Mode canard désactivé');
 }
-const readCode = createCodeReader(CODES, (name) => ({ konami: fiesta, lune: toggleMoon, '8bit': toggleRetro, matrix: toggleMatrix, coincoin: toggleDuck })[name]());
+const readCode = createCodeReader(CODES, (name) => ({ konami: fiesta, lune: toggleMoon, '8bit': toggleRetro, matrix: toggleMatrix, coincoin: toggleDuck, skibidi: toggleSkibidi })[name]());
 addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement || e.repeat) return;
   readCode(e.key);
@@ -587,7 +560,9 @@ function removeOther(id) {
 }
 
 // ---------- Réseau ----------
-const me = { id: null, x: SIZE_X / 2, y: 0, z: SIZE_Z / 2, vy: 0, yaw: 0, pitch: 0, alive: false, grounded: true, stamina: 1, tired: false };
+const me = { id: null, x: SIZE_X / 2, y: 0, z: SIZE_Z / 2, vy: 0, yaw: 0, pitch: 0, alive: false, grounded: true, stamina: 1, tired: false,
+  aura: 0, boostUntil: 0, dashUntil: 0, dashReady: 0, dashX: 0, dashZ: 0, padAt: 0 };
+const emotes = []; // bulles d'emote : { sprite, id, until }
 const keys = new Set();
 let ws, joined = false, menuOpen = true, scareAudio = null, serverTime = 0, version = null, clockOffset = 0;
 const gameTime = () => Date.now() + clockOffset; // heure du serveur, pour le cycle jour/nuit
@@ -824,6 +799,21 @@ const handlers = {
     if (joined && d < 30) feel.shake = Math.max(feel.shake, 1.2 * (1 - d / 30));
   },
   hurt() { pulse('pain', 0.45, 300); feel.shake = Math.max(feel.shake, 0.6); },
+  aura(m) {
+    me.aura = m.aura;
+    showAura(true);
+    synth.coin();
+    popText('+100 AURA ✨', 'gold');
+    if (m.aura >= 1000 && m.aura - 100 < 1000) { banner('AURA +1000', 'main character energy', 'party'); confetti($('confetti'), 80); unlock('aura'); }
+  },
+  emote(m) {
+    if (m.id === me.id) return popText(EMOTES[m.e], 'emote');
+    const o = others.get(m.id);
+    if (!o) return;
+    const sprite = makeEmote(m.e);
+    scene.add(sprite);
+    emotes.push({ sprite, id: m.id, at: performance.now(), until: performance.now() + 2200 });
+  },
   hit(m) {
     $('hitmark').classList.toggle('kill', m.killed);
     pulse('hitmark', 1, m.killed ? 500 : 200);
@@ -849,7 +839,9 @@ const handlers = {
     const b = bots.get(m.bot);
     if (!b) return;
     $('scareImg').src = imageURL(b.def);
-    $('scareText').textContent = `${b.def.name} t’a eu après ${(m.time / 1000).toFixed(1)} s`;
+    const roast = SKILL_ISSUE[Math.floor(Math.random() * SKILL_ISSUE.length)];
+    $('scareText').textContent = `${b.def.name} t’a eu après ${(m.time / 1000).toFixed(1)} s · ${roast}${m.lost ? ` · -${m.lost} AURA` : ''}`;
+    if (m.lost) { me.aura -= m.lost; showAura(); }
     $('scare').hidden = false;
     stopScareSound();
     if (b.buffer) {
@@ -869,6 +861,7 @@ const handlers = {
       b.bar.set(hp / BOT_HP);
     }
     pickups.sync(m.k);
+    street.syncCoins(m.c);
     {
       const [x, y, z, yaw, pitch, roll, hp, pilot] = m.h;
       if ((hp > 0 && heli.hp === 0) || Math.hypot(x - heli.to.x, z - heli.to.z) > 8) heli.fresh = true;
@@ -958,9 +951,44 @@ function progress(alive, kills) {
   feel.kills = kills;
 }
 
+const SKILL_ISSUE = ['skill issue 💀', 'L + ratio', 'c’est cramé fr', 'aura -∞', 'pas très sigma', 'touche de l’herbe', 'NPC behaviour'];
+function showAura(bump) {
+  $('auraCount').textContent = me.aura;
+  if (bump) $('aura').animate([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' });
+}
+// Texte qui jaillit au centre de l'écran (+100 AURA, emotes, BOING…).
+function popText(text, kind = '') {
+  const el = document.createElement('div');
+  el.className = `pop ${kind}`;
+  el.textContent = text;
+  $('pops').append(el);
+  setTimeout(() => el.remove(), 1100);
+}
+function emote(i) {
+  if (!me.alive || i >= EMOTES.length) return;
+  send({ type: 'emote', e: i });
+}
+function dash() {
+  const now = performance.now();
+  if (!me.alive || flying || revenge || now < me.dashReady || me.stamina < DASH.cost) return;
+  const on = (...c) => c.some((k) => keys.has(k));
+  let f = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown');
+  let s = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft');
+  if (!f && !s) f = 1;
+  const len = Math.hypot(f, s), sin = Math.sin(me.yaw), cos = Math.cos(me.yaw);
+  me.dashX = (-sin * f + cos * s) / len;
+  me.dashZ = (-cos * f - sin * s) / len;
+  me.dashUntil = now + DASH.ms;
+  me.dashReady = now + DASH.cooldown;
+  me.stamina -= DASH.cost;
+  feel.fov += 14;
+  synth.dash();
+}
+
 function showScores(list) {
   const mine = list.find((p) => p[0] === me.id);
   if (mine) {
+    if (mine[11] !== undefined && mine[11] !== me.aura) { me.aura = mine[11]; showAura(); }
     $('timer').textContent = (mine[6] / 1000).toFixed(1);
     progress(mine[6], mine[9]);
     $('timer').classList.toggle('record', best > 10000 && mine[6] > best);
@@ -971,7 +999,7 @@ function showScores(list) {
     if (!p[5]) li.classList.add('dead');
     const n = document.createElement('span'), s = document.createElement('span');
     n.textContent = names.get(p[0]) ?? '';
-    s.textContent = `${p[9]} 💀  ${Math.floor(p[7] / 1000)} s`;
+    s.textContent = `${p[11] ?? 0} ✨  ${p[9]} 💀  ${Math.floor(p[7] / 1000)} s`;
     li.append(n, s);
     return li;
   });
@@ -1126,6 +1154,9 @@ addEventListener('keydown', (e) => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   const slot = /^Digit([1-4])$/.exec(e.code);
   if (slot && ammo[ORDER[slot[1] - 1]] > 0) equip(ORDER[slot[1] - 1]);
+  const emo = /^Digit([5-9])$/.exec(e.code);
+  if (emo && !e.repeat) emote(emo[1] - 5);
+  if (e.code === 'KeyC' && !e.repeat) dash();
   if (e.code === 'KeyE' && !e.repeat && me.alive && (flying || nearHeli())) send({ type: 'board' });
   if (e.code === 'KeyF' && !e.repeat && !me.alive) payRespects();
   keys.add(e.code);
@@ -1133,6 +1164,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => { keys.clear(); firing = false; });
 $('view').addEventListener('mousedown', (e) => {
+  if (e.button === 2 && !menuOpen) return dash();
   if (e.button !== 0 || menuOpen) return;
   firing = true;
   if (me.alive && !weapon && !flying) sounds.here('empty');
@@ -1181,21 +1213,39 @@ function movePlayer(dt) {
   const len = Math.hypot(f, s);
   if (len) { f /= len; s /= len; }
 
+  const now = performance.now(), boosted = now < me.boostUntil;
   const sprint = len > 0 && on('ShiftLeft', 'ShiftRight') && !me.tired;
-  me.stamina = Math.max(0, Math.min(1, me.stamina + (sprint ? -dt / 6 : dt / 5)));
+  me.stamina = Math.max(0, Math.min(1, me.stamina + (sprint && !boosted ? -dt / 6 : dt / 5)));
   if (me.stamina === 0) me.tired = true;
   else if (me.stamina > 0.3) me.tired = false;
 
   me.sprinting = sprint;
   me.moving = len > 0;
-  const v = (sprint ? SPRINT : WALK) * dt;
+  const v = (sprint ? SPRINT : WALK) * (boosted ? BOOST : 1) * dt;
   const sin = Math.sin(me.yaw), cos = Math.cos(me.yaw);
   const dx = (-sin * f + cos * s) * v, dz = (-cos * f - sin * s) * v;
   if (!blocked(me.x + dx, me.z, me.y)) me.x += dx;
   if (!blocked(me.x, me.z + dz, me.y)) me.z += dz;
+  if (now < me.dashUntil) { // dash : petit coup de vitesse dans la direction choisie
+    const ddx = me.dashX * DASH.speed * dt, ddz = me.dashZ * DASH.speed * dt;
+    if (!blocked(me.x + ddx, me.z, me.y)) me.x += ddx;
+    if (!blocked(me.x, me.z + ddz, me.y)) me.z += ddz;
+  }
 
-  const jump = me.grounded && on('Space');
+  let jump = me.grounded && on('Space');
   if (jump) me.vy = JUMP * (gravityScale < 1 ? 0.8 : 1);
+  if (me.grounded && onJumpPad(me.x, me.y, me.z) && now > me.padAt) { // trampoline
+    jump = true;
+    me.padAt = now + 400;
+    me.vy = JUMP_POWER * (gravityScale < 1 ? 0.8 : 1);
+    street.bounce(me.x, me.z);
+    synth.boing();
+    popText('BOING', 'pink');
+  }
+  if (onBoostPad(me.x, me.y, me.z)) {
+    if (!boosted) { synth.dash(); popText('⚡ SPEED BOOST', 'cyan'); }
+    me.boostUntil = now + BOOST_MS;
+  }
   const floor = floorUnder(me.x, me.z, me.y + step());
   me.vy -= GRAVITY * gravityScale * dt;
   const fall = me.vy, wasGrounded = me.grounded;
@@ -1231,7 +1281,8 @@ function updateFun(now, dt, nearest) {
   torch.intensity = playing && !flying && !revenge ? night * 16 : 0;
 
   // Champ de vision : s'élargit en sprint.
-  const fov = Number($('fov').value) + (playing && !flying && me.sprinting && me.moving ? 9 : 0);
+  const fast = performance.now() < me.boostUntil;
+  const fov = Number($('fov').value) + (playing && !flying && me.moving && (me.sprinting || fast) ? (fast ? 16 : 9) : 0);
   feel.fov += (fov - feel.fov) * (1 - Math.exp(-6 * dt));
   if (Math.abs(camera.fov - feel.fov) > 0.01) { camera.fov = feel.fov; camera.updateProjectionMatrix(); }
 
@@ -1362,6 +1413,16 @@ renderer.setAnimationLoop((now) => {
   updateFun(now, dt, nearest);
   $('stamina').firstElementChild.style.transform = `scaleX(${me.stamina})`;
   $('stamina').style.opacity = me.tired ? 0.5 : 1;
+  $('stamina').classList.toggle('boost', now < me.boostUntil);
+  $('dash').firstElementChild.style.transform = `scaleX(${Math.min(1, 1 - (me.dashReady - now) / DASH.cooldown)})`;
+  street.update(now, dt, sky.night);
+  for (let i = emotes.length - 1; i >= 0; i--) {
+    const e = emotes[i], o = others.get(e.id);
+    if (!o || now > e.until) { scene.remove(e.sprite); e.sprite.material.dispose(); emotes.splice(i, 1); continue; }
+    const t = (now - e.at) / 1000;
+    e.sprite.position.copy(o.group.position).y += 2.9 + t * 0.4;
+    e.sprite.scale.setScalar(1.3 * Math.min(1, t * 6) * (1 + Math.sin(t * 12) * 0.05));
+  }
   renderer.render(scene, camera);
 });
 

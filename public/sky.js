@@ -83,9 +83,9 @@ export function createSky(scene, { hemi, sun }) {
   scene.add(sky);
 
   const C = (hex) => new THREE.Color(hex);
-  const DAY = { top: C(0x4f86c6), bottom: C(0xc4d6e2), hemiSky: C(0xdfeaf2), hemiGround: C(0x5d6650), sun: C(0xfff0d0) };
-  const NIGHT = { top: C(0x03050d), bottom: C(0x121a2e), hemiSky: C(0x3a4a78), hemiGround: C(0x151820), sun: C(0x8fa6ff) };
-  const DUSK = C(0xe58a5a);
+  const DAY = { top: C(0x2f7bff), bottom: C(0x9fe8ff), hemiSky: C(0xf2ecff), hemiGround: C(0x6a4f8f), sun: C(0xfff3dc) };
+  const NIGHT = { top: C(0x10032e), bottom: C(0x4a1380), hemiSky: C(0x8c6bff), hemiGround: C(0x3a1660), sun: C(0xb9a3ff) };
+  const DUSK = C(0xff5fa2);
   const tmp = new THREE.Color();
 
   return {
@@ -98,9 +98,9 @@ export function createSky(scene, { hemi, sun }) {
       top.copy(DAY.top).lerp(NIGHT.top, n);
       bottom.copy(DAY.bottom).lerp(NIGHT.bottom, n).lerp(DUSK, dusk * 0.55);
       scene.fog.color.copy(bottom);
-      scene.fog.near = lerp(30, 8, n);
-      scene.fog.far = lerp(135, 70, n);
-      hemi.intensity = lerp(1.7, 0.32, n);
+      scene.fog.near = lerp(30, 16, n);
+      scene.fog.far = lerp(135, 100, n);
+      hemi.intensity = lerp(1.7, 0.8, n);
       hemi.color.copy(DAY.hemiSky).lerp(NIGHT.hemiSky, n);
       hemi.groundColor.copy(DAY.hemiGround).lerp(NIGHT.hemiGround, n);
       sun.intensity = lerp(2.2, 0.3, n);

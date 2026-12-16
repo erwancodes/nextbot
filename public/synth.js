@@ -66,6 +66,9 @@ export function createSynth(listener) {
     record() { [72, 76, 79, 84, 79, 84].forEach((m, i) => tone(hz(m), 0.25, { type: 'square', gain: 0.07, at: i * 0.1 })); },
     streak(n) { for (let i = 0; i < Math.min(n, 5); i++) tone(hz(64 + i * 4), 0.14, { type: 'square', gain: 0.08, at: i * 0.06 }); },
     whoosh() { noise(0.6, { gain: 0.25, freq: 900, q: 0.5 }); },
+    boing() { tone(180, 0.35, { type: 'sine', gain: 0.3, to: 720 }); tone(360, 0.25, { type: 'triangle', gain: 0.08, to: 1100, at: 0.03 }); },
+    coin() { tone(hz(88), 0.07, { type: 'square', gain: 0.06 }); tone(hz(93), 0.22, { type: 'square', gain: 0.06, at: 0.07 }); },
+    dash() { noise(0.25, { gain: 0.22, freq: 1600, q: 0.7 }); tone(300, 0.18, { type: 'sawtooth', gain: 0.05, to: 90 }); },
     // Fiesta : basse + arpège en boucle.
     fiesta() {
       const bass = [48, 0, 48, 0, 53, 0, 55, 0];

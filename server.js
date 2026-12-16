@@ -12,6 +12,7 @@ import { BOT_HP, EYE, ORDER, PICKUPS, PLAYER_HP, WEAPONS } from './public/weapon
 import { HELI, HOME, exitSpot, heliFloor, hitboxes, muzzle, seat } from './public/heli.js';
 import { farSpawn, moveBot } from './bots.js';
 import { botBoost } from './public/cycle.js';
+import { COINS, COIN_AURA, COIN_REACH, EMOTES, EMOTE_MS, placeCoin } from './public/street.js';
 import { blastDamage, castShot, createGrenade, createTomato, direction, stepGrenade, stepTomato } from './combat.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -126,6 +127,9 @@ const resetHeli = () => Object.assign(heli, HOME, { pitch: 0, roll: 0, vy: 0, hp
 resetHeli();
 let history = []; // positions récentes, pour juger un tir sur ce que le tireur voyait
 const pickups = PICKUPS.map(([type, cx, cz]) => ({ type, x: center(cx), y: heightAt(cx, cz), z: center(cz), readyAt: 0 }));
+// Pièces d'aura : une pièce ramassée réapparaît ailleurs.
+const coins = [];
+for (let i = 0; i < COINS; i++) coins.push(placeCoin(coins));
 let nextId = 1;
 
 const send = (ws, msg) => ws.readyState === 1 && ws.send(JSON.stringify(msg));
@@ -184,7 +188,10 @@ function killPlayer(p, now, msg, killer = null) {
   p.killer = killer;
   p.nextTomato = 0;
   p.respawnAt = now + (killer ? REVENGE_MS : RESPAWN_MS);
-  send(p.ws, { ...msg, time: now - p.since, wait: p.respawnAt - now });
+  // Attrapé par un nextbot : -50 % d'aura.
+  const lost = msg.type === 'caught' ? Math.ceil(p.aura / 2 / 10) * 10 : 0;
+  p.aura -= lost;
+  send(p.ws, { ...msg, time: now - p.since, wait: p.respawnAt - now, lost });
 }
 
 // Inflige des dégâts ; by = joueur responsable.
@@ -389,6 +396,22 @@ function updatePickups(p, now) {
   }
 }
 
+function updateCoins(p) {
+  if (p.y > 1.5) return;
+  coins.forEach((c, i) => {
+    if (Math.hypot(p.x - c.x, p.z - c.z) > COIN_REACH) return;
+    coins[i] = placeCoin(coins.filter((o) => o !== c));
+    p.aura += COIN_AURA;
+    send(p.ws, { type: 'aura', aura: p.aura, x: round(c.x), z: round(c.z) });
+  });
+}
+function emote(p, m) {
+  const now = Date.now();
+  if (!Number.isInteger(m.e) || m.e < 0 || m.e >= EMOTES.length || now < (p.nextEmote ?? 0)) return;
+  p.nextEmote = now + EMOTE_MS;
+  broadcast({ type: 'emote', id: p.id, e: m.e });
+}
+
 const round = (v) => Math.round(v * 100) / 100;
 
 wss.on('connection', (ws) => {
@@ -405,11 +428,13 @@ wss.on('connection', (ws) => {
     const p = players.get(ws);
     if (m?.type === 'join' && !p) {
       if (players.size >= MAX_PLAYERS) return send(ws, { type: 'full' });
-      const np = { id: nextId++, name: String(m.name ?? '').trim().slice(0, 16) || 'Joueur', yaw: 0, best: 0, kills: 0, ws };
+      const np = { id: nextId++, name: String(m.name ?? '').trim().slice(0, 16) || 'Joueur', yaw: 0, best: 0, kills: 0, aura: 0, ws };
       players.set(ws, np);
       send(ws, { type: 'welcome', id: np.id });
       spawn(ws, np);
       broadcast(namesMsg());
+    } else if (m?.type === 'emote' && p?.alive) {
+      emote(p, m);
     } else if (m?.type === 'board' && p?.alive) {
       board(p);
     } else if (p && heli.pilot === p) { // aux commandes : ni marche, ni arme à la main
@@ -462,7 +487,7 @@ setInterval(() => {
     if (p.alive) {
       p.best = Math.max(p.best, now - p.since);
       const flying = heli.pilot === p;
-      if (!flying) updatePickups(p, now);
+      if (!flying) { updatePickups(p, now); updateCoins(p); }
       const hit = prey.includes(p) && bots.find((b) => !b.deadUntil && Math.hypot(b.x - p.x, b.z - p.z) < (flying ? 2.6 : CATCH_DIST) && Math.abs(b.y - p.y) < CATCH_HEIGHT);
       if (hit) killPlayer(p, now, { type: 'caught', bot: hit.id });
     } else if (now >= p.respawnAt) {
@@ -483,11 +508,12 @@ setInterval(() => {
     type: 'state',
     t: now,
     p: [...players.values()].map((p) => [p.id, r(p.x), r(p.y), r(p.z), r(p.yaw), p.alive ? 1 : 0, p.alive ? now - p.since : 0, p.best,
-      p.hp, p.kills, ORDER.indexOf(p.weapon)]),
+      p.hp, p.kills, ORDER.indexOf(p.weapon), p.aura]),
     b: bots.map((b) => [b.id, r(b.x), r(b.y), r(b.z), b.deadUntil ? 0 : b.hp]),
     g: [...grenades, ...tomatoes].map((g) => [g.id, r(g.x), r(g.y), r(g.z), tomatoes.includes(g) ? 1 : 0]),
     h: [r(heli.x), r(heli.y), r(heli.z), r(heli.yaw), r(heli.pitch), r(heli.roll), heli.deadUntil ? 0 : heli.hp, heli.pilot?.id ?? 0],
     k: pickups.map((k) => (now >= k.readyAt ? 1 : 0)),
+    c: coins.map((c) => [r(c.x), r(c.z)]),
   });
 }, TICK);
 

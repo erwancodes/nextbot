@@ -20,6 +20,8 @@
 
 <div id="hud" hidden>
   <div id="timer">0.0</div>
+  <div id="aura" role="img" aria-label="Aura"><span>✨</span><b id="auraCount">0</b><small>AURA</small></div>
+  <div id="pops"></div>
   <div id="banner" hidden><b></b><span></span></div>
   <ol id="scores"></ol>
   <ul id="feed"></ul>
@@ -34,6 +36,7 @@
   <div id="bars">
     <div id="health" role="img" aria-label="Vie"><i></i><span id="hp">100</span></div>
     <div id="stamina"><i></i></div>
+    <div id="dash" role="img" aria-label="Dash"><i></i></div>
     <div id="heliHp" role="img" aria-label="État de l’hélicoptère" hidden><i></i><span></span></div>
   </div>
 </div>
@@ -46,6 +49,7 @@
 <main id="menu">
   <section id="home">
     <h1>Nextbot Run</h1>
+    <p class="tagline">cours. ramasse de l’aura. survis. no cap.</p>
     <form id="playForm">
       <label for="nick">Ton pseudo</label>
       <input id="nick" maxlength="16" placeholder="Joueur" autocomplete="off">
@@ -57,6 +61,11 @@
       <div><dt>Z Q S D</dt><dd>bouger</dd></div>
       <div><dt>Maj</dt><dd>sprinter</dd></div>
       <div><dt>Espace</dt><dd>sauter</dd></div>
+      <div><dt>C / clic droit</dt><dd>dash</dd></div>
+      <div><dt>5 à 9</dt><dd>emotes 💀 🔥 😭 🗿 🫡</dd></div>
+      <div><dt>Pièces</dt><dd>+100 d’aura, tu en perds la moitié si un nextbot t’attrape</dd></div>
+      <div><dt>Trampolines</dt><dd>roses, ils t’envoient en l’air</dd></div>
+      <div><dt>Flèches bleues</dt><dd>boost de vitesse</dd></div>
       <div><dt>Armes</dt><dd>marche sur un cercle jaune pour ramasser</dd></div>
       <div><dt>Medkits</dt><dd>cercle vert, soigne si tu es blessé</dd></div>
       <div><dt>Clic gauche</dt><dd>tirer</dd></div>

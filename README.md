@@ -38,10 +38,20 @@ Garde des lignes de même longueur, un contour de murs, et aucune zone fermée.
 - Sensations : balancement de la tête, bruits de pas, atterrissages, champ de vision qui s'élargit en sprint, tremblements d'écran, battements de cœur quand un nextbot approche.
 - Paliers de survie, record personnel, séries de kills (DOUBLE KILL, TRIPLE KILL…).
 - Réglages de sensibilité de la souris et de champ de vision dans le menu.
+- Map néon : sol violet peint (passages piétons, terrain de basket, smileys, tags au sol), murs de briques colorés par quartier avec des graffitis (NO CAP, RIZZ, SHEESH, GOAT…), néons sur le haut des murs, panneaux d'affichage, caisses colorées. Le décor est construit dans `public/vibe.js`.
+
+## Fonctionnalités
+
+- **Aura** : 14 pièces dorées sur la map, +100 d'aura chacune. Un nextbot qui t'attrape t'en prend la moitié. L'aura s'affiche dans le classement.
+- **Trampolines** (roses) : t'envoient en l'air.
+- **Flèches bleues** : boost de vitesse 2,5 s sans perdre d'endurance.
+- **Dash** : C ou clic droit, coûte 20 % d'endurance, recharge 1,8 s.
+- **Emotes** : touches 5 à 9 (💀 🔥 😭 🗿 🫡), visibles au-dessus de ta tête pour les autres joueurs.
+- Positions et réglages dans `public/street.js`.
 
 ## Secrets
 
-14 easter eggs sont cachés dans le jeu. Le menu affiche ceux trouvés et un indice pour les autres. Quelques pistes : lisez les murs, comptez les canards, regardez le ciel. La liste complète est dans `public/eggs.js` (spoilers).
+16 easter eggs sont cachés dans le jeu. Le menu affiche ceux trouvés et un indice pour les autres. Quelques pistes : lisez les murs, comptez les canards, regardez le ciel. La liste complète est dans `public/eggs.js` (spoilers).
 
 ## Lancer les tests
 

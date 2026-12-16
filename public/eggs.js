@@ -17,6 +17,8 @@ export const EGGS = [
   { id: '42', name: 'La grande question', hint: 'Survis jusqu’à la réponse' },
   { id: '67', name: 'Six-seven', hint: 'Survis jusqu’au mème' },
   { id: 'console', name: 'Hacker', hint: 'Ouvre la console (F12)' },
+  { id: 'skibidi', name: 'Skibidi mode', hint: 'Le mot le plus gen Z, tapé au clavier' },
+  { id: 'aura', name: 'Main character', hint: 'Atteins 1000 d’aura' },
 ];
 
 // Codes tapés au clavier (e.key) : ils marchent dans le menu comme en jeu.
@@ -27,6 +29,7 @@ export const CODES = {
   '8bit': letters('8bit'),
   matrix: letters('matrix'),
   coincoin: letters('coincoin'),
+  skibidi: letters('skibidi'),
 };
 
 // Lit les touches une à une et appelle onCode(nom) quand la fin de la saisie forme un code.
