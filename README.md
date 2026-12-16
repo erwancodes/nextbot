@@ -16,6 +16,10 @@ Puis ouvre http://localhost:3000.
 
 Tout le monde peut importer des nextbots. Pour le réserver à certains, ajoute une variable `ADMIN_CODE` sur Render : ce code sera alors exigé pour ajouter ou supprimer.
 
+## Avec Docker
+
+Le `Dockerfile` construit l'image et lance les tests : si un test échoue, l'image n'est pas construite. Le serveur écoute sur le port 3000. Définir `ADMIN_CODE` pour protéger l'import et la suppression de nextbots.
+
 ## Durée de vie des imports
 
 Les images et les sons ne sont pas conservés : ils sont effacés 30 secondes après le départ du dernier
