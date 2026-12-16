@@ -14,9 +14,13 @@
 <div id="danger"></div>
 <div id="pain"></div>
 <div id="stains"></div>
+<canvas id="matrix" hidden></canvas>
+<div id="confetti"></div>
+<div id="toasts" aria-live="polite"></div>
 
 <div id="hud" hidden>
   <div id="timer">0.0</div>
+  <div id="banner" hidden><b></b><span></span></div>
   <ol id="scores"></ol>
   <ul id="feed"></ul>
   <div id="revenge" hidden>
@@ -48,6 +52,7 @@
       <button class="primary" id="playBtn">Jouer</button>
     </form>
     <p id="status" role="status"></p>
+    <p id="record"></p>
     <dl>
       <div><dt>Z Q S D</dt><dd>bouger</dd></div>
       <div><dt>Maj</dt><dd>sprinter</dd></div>
@@ -61,6 +66,14 @@
     </dl>
     <label for="volume">Volume</label>
     <input id="volume" type="range" min="0" max="1" step="0.05" value="0.7">
+    <label for="sens">Sensibilité de la souris : <output id="sensOut"></output></label>
+    <input id="sens" type="range" min="0.3" max="3" step="0.1" value="1">
+    <label for="fov">Champ de vision : <output id="fovOut"></output></label>
+    <input id="fov" type="range" min="65" max="105" step="1" value="78">
+    <details id="eggs">
+      <summary>🥚 Secrets trouvés : <span id="eggCount"></span></summary>
+      <ul id="eggList"></ul>
+    </details>
   </section>
 
   <section id="panel">
@@ -93,6 +106,7 @@
     </form>
   </section>
 </main>
+<div id="boo" hidden aria-hidden="true"></div>
 <script type="module" src="game.js"></script>
 </body>
 </html>

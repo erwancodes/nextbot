@@ -11,6 +11,7 @@ import { SIZE_X, SIZE_Z, center, heightAt, solid } from './public/map.js';
 import { BOT_HP, EYE, ORDER, PICKUPS, PLAYER_HP, WEAPONS } from './public/weapons.js';
 import { HELI, HOME, exitSpot, heliFloor, hitboxes, muzzle, seat } from './public/heli.js';
 import { farSpawn, moveBot } from './bots.js';
+import { botBoost } from './public/cycle.js';
 import { blastDamage, castShot, createGrenade, createTomato, direction, stepGrenade, stepTomato } from './combat.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -394,7 +395,7 @@ wss.on('connection', (ws) => {
   ws.isAlive = true;
   ws.on('pong', () => { ws.isAlive = true; });
   ws.on('error', () => {});
-  send(ws, { type: 'hello', version: VERSION });
+  send(ws, { type: 'hello', version: VERSION, t: Date.now() });
   send(ws, botsMsg());
   send(ws, namesMsg());
 
@@ -451,7 +452,8 @@ setInterval(() => {
   }
   const prey = [...players.values()].filter((p) => canCatch(p, now));
   const living = bots.filter((b) => !b.deadUntil);
-  for (const b of living) moveBot(b, prey, living, dt);
+  const boost = botBoost(now); // la nuit, les nextbots accélèrent
+  for (const b of living) { b.boost = boost; moveBot(b, prey, living, dt); }
   updateGrenades(dt, now);
   updateTomatoes(dt);
   updateHeli(dt, now);

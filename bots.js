@@ -132,7 +132,7 @@ export function moveBot(bot, players, others, dt) {
   const dx = aim.x - bot.x, dz = aim.z - bot.z;
   const len = Math.hypot(dx, dz);
   if (len > 0.01) {
-    const step = Math.min(len, bot.speed * dt);
+    const step = Math.min(len, bot.speed * (bot.boost ?? 1) * dt);
     bot.x += (dx / len) * step;
     bot.z += (dz / len) * step;
   }

@@ -28,6 +28,17 @@ Elle est dessinée en texte dans `public/map.js` : `#` mur, `c` caisse, `.` sol,
 La grille ne décrit que le rez-de-chaussée : les étages, les escaliers et l'héliport sont construits plus bas dans le même fichier.
 Garde des lignes de même longueur, un contour de murs, et aucune zone fermée.
 
+## Ambiance
+
+- Cycle jour / nuit partagé par tous les joueurs (6 minutes) : ciel en dégradé, étoiles, lune, brouillard plus épais la nuit. La nuit, les nextbots vont 15 % plus vite et une lampe torche s'allume.
+- Sensations : balancement de la tête, bruits de pas, atterrissages, champ de vision qui s'élargit en sprint, tremblements d'écran, battements de cœur quand un nextbot approche.
+- Paliers de survie, record personnel, séries de kills (DOUBLE KILL, TRIPLE KILL…).
+- Réglages de sensibilité de la souris et de champ de vision dans le menu.
+
+## Secrets
+
+14 easter eggs sont cachés dans le jeu. Le menu affiche ceux trouvés et un indice pour les autres. Quelques pistes : lisez les murs, comptez les canards, regardez le ciel. La liste complète est dans `public/eggs.js` (spoilers).
+
 ## Lancer les tests
 
     npm test

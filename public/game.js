@@ -7,21 +7,27 @@ import { BOT_HP, EYE, ORDER, PLAYER_HP, WEAPONS } from './weapons.js';
 import { HELI, HOME, heliFloor, stepHeli } from './heli.js';
 import { makeHelicopter } from './helicopter.js';
 import { createEffects, createPickups, createSounds, makeBar, makeStain, makeWeapon } from './arsenal.js';
+import { createSky } from './sky.js';
+import { nightAt } from './cycle.js';
+import { createSynth } from './synth.js';
+import { CODES, EGGS, UFO, createCodeReader, isCreator } from './eggs.js';
+import { confetti, createMatrixRain, createWorldSecrets, makeCrown } from './secrets.js';
 
 const $ = (id) => document.getElementById(id);
 const WALK = 6.5, SPRINT = 11.5, GRAVITY = 24, JUMP = 9, RADIUS = 0.4;
+let gravityScale = 1; // secret « lune »
 
 // ---------- Scène ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9fb0bd);
 scene.fog = new THREE.Fog(0x9fb0bd, 25, 115);
 const camera = new THREE.PerspectiveCamera(78, 1, 0.1, 200);
 camera.rotation.order = 'YXZ';
 
-scene.add(new THREE.HemisphereLight(0xdfeaf2, 0x5d6650, 1.7));
+const hemi = new THREE.HemisphereLight(0xdfeaf2, 0x5d6650, 1.7);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0d0, 2.2);
 sun.position.set(SIZE_X / 2 + 45, 70, SIZE_Z / 2 + 25);
 sun.target.position.set(SIZE_X / 2, 0, SIZE_Z / 2);
@@ -30,6 +36,12 @@ sun.shadow.mapSize.set(4096, 4096);
 Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, far: 260 });
 sun.shadow.normalBias = 0.05;
 scene.add(sun, sun.target);
+const sky = createSky(scene, { hemi, sun });
+// Lampe torche : s'allume toute seule quand il fait nuit.
+const torch = new THREE.SpotLight(0xfff1d6, 0, 34, 0.42, 0.7, 1.5);
+torch.position.set(0.25, -0.2, 0);
+torch.target.position.set(0, -0.5, -10);
+camera.add(torch, torch.target);
 
 function canvasTexture(size, draw, repeatX = 1, repeatY = 1) {
   const c = document.createElement('canvas');
@@ -245,6 +257,141 @@ const bots = new Map(); // id -> { def, sprite, audio, buffer, tx, tz }
 const effects = createEffects(scene);
 const pickups = createPickups(scene);
 const sounds = createSounds(listener, scene);
+const synth = createSynth(listener);
+
+// ---------- Secrets ----------
+const saved = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* stockage bloqué */ } };
+const eggs = new Set(saved('eggs', []));
+const ducksFound = new Set(saved('ducks', []));
+const world = createWorldSecrets(scene, ducksFound);
+const ufoHum = synth.theremin();
+const matrix = createMatrixRain($('matrix'));
+const fun = { fiesta: 0, stopMusic: null, retro: false, duck: false, eyes: 0 };
+
+function unlock(id) {
+  if (eggs.has(id)) return;
+  eggs.add(id);
+  save('eggs', [...eggs]);
+  const egg = EGGS.find((e) => e.id === id);
+  toast(`🥚 Secret ${eggs.size}/${EGGS.length} : ${egg.name}`);
+  synth.jingle();
+  showEggs();
+  if (eggs.size === EGGS.length) setTimeout(() => { toast('🏆 Tous les secrets trouvés. Respect.'); confetti($('confetti'), 200); }, 1500);
+}
+function toast(text) {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = text;
+  $('toasts').append(el);
+  setTimeout(() => el.remove(), 4200);
+}
+function banner(text, sub = '', kind = '') {
+  const el = $('banner');
+  el.className = kind;
+  el.firstElementChild.textContent = text;
+  el.lastElementChild.textContent = sub;
+  el.hidden = false;
+  el.getAnimations().forEach((a) => a.cancel());
+  el.animate([
+    { opacity: 0, transform: 'scale(1.6)' }, { opacity: 1, transform: 'scale(1)', offset: 0.12 },
+    { opacity: 1, transform: 'scale(1)', offset: 0.8 }, { opacity: 0, transform: 'scale(.95)' },
+  ], { duration: 2200, easing: 'ease-out' }).onfinish = () => { el.hidden = true; };
+}
+function showEggs() {
+  $('eggCount').textContent = `${eggs.size} / ${EGGS.length}`;
+  $('eggList').replaceChildren(...EGGS.map((e) => {
+    const li = document.createElement('li');
+    const got = eggs.has(e.id);
+    li.classList.toggle('got', got);
+    li.textContent = got ? `✓ ${e.name}` : `??? · ${e.hint}`;
+    return li;
+  }));
+}
+
+function fiesta() {
+  unlock('konami');
+  fun.fiesta = performance.now() + 30000;
+  fun.stopMusic?.();
+  fun.stopMusic = synth.fiesta();
+  confetti($('confetti'));
+  banner('FIESTA !', '30 secondes de folie', 'party');
+}
+function toggleRetro() {
+  fun.retro = !fun.retro;
+  unlock('8bit');
+  renderer.setPixelRatio(fun.retro ? 0.22 : Math.min(devicePixelRatio, 2));
+  resize();
+  document.body.classList.toggle('retro', fun.retro);
+  addFeed(fun.retro ? '👾 Mode 8 bits activé (retape 8bit pour sortir)' : '👾 Retour en HD');
+}
+function toggleMoon() {
+  gravityScale = gravityScale === 1 ? 0.3 : 1;
+  unlock('lune');
+  addFeed(gravityScale < 1 ? '🌕 Gravité lunaire ! (retape lune pour revenir)' : '🌍 Retour sur Terre');
+}
+function toggleMatrix() {
+  matrix.toggle();
+  unlock('matrix');
+  document.body.classList.toggle('matrix', matrix.on);
+  addFeed(matrix.on ? '💊 Tu as pris la pilule rouge (retape matrix pour sortir)' : '💊 Retour dans la vraie vie');
+}
+function toggleDuck() {
+  if (ducksFound.size < world.ducks.length) {
+    synth.quack();
+    return addFeed(`🦆 Coin ? Il te manque des canards (${ducksFound.size}/${world.ducks.length})`);
+  }
+  fun.duck = !fun.duck;
+  $('cross').classList.toggle('duck', fun.duck);
+  addFeed(fun.duck ? '🦆 Mode canard : chaque tir fait coin coin' : '🦆 Mode canard désactivé');
+}
+const readCode = createCodeReader(CODES, (name) => ({ konami: fiesta, lune: toggleMoon, '8bit': toggleRetro, matrix: toggleMatrix, coincoin: toggleDuck })[name]());
+addEventListener('keydown', (e) => {
+  if (e.target instanceof HTMLInputElement || e.repeat) return;
+  readCode(e.key);
+});
+
+function collectDuck(i) {
+  ducksFound.add(i);
+  save('ducks', [...ducksFound]);
+  world.collect(i);
+  synth.quack();
+  addFeed(`🦆 Canard ${ducksFound.size}/${world.ducks.length} trouvé`);
+  if (ducksFound.size === world.ducks.length) {
+    unlock('canards');
+    addFeed('🦆 Tape coincoin pour activer le mode canard');
+  }
+}
+function payRespects() {
+  unlock('respect');
+  const f = document.createElement('b');
+  f.className = 'respect';
+  f.textContent = 'F';
+  f.style.left = `${35 + Math.random() * 30}%`;
+  document.body.append(f);
+  setTimeout(() => f.remove(), 1600);
+}
+// 7 clics sur le titre : Bob n'aime pas ça.
+{
+  let clicks = 0, lastClick = 0;
+  document.querySelector('h1').addEventListener('click', () => {
+    const now = performance.now();
+    clicks = now - lastClick < 1200 ? clicks + 1 : 1;
+    lastClick = now;
+    document.querySelector('h1').animate([{ transform: 'rotate(-2deg)' }, { transform: 'rotate(2deg)' }, { transform: 'none' }], 160);
+    if (clicks < 7) return;
+    clicks = 0;
+    unlock('titre');
+    listener.context.resume();
+    synth.whoosh();
+    $('boo').hidden = false;
+    setTimeout(() => { $('boo').hidden = true; }, 1100);
+  });
+}
+// Pour les curieux qui ouvrent la console.
+console.log('%cNEXTBOT RUN', 'font: 40px Impact, sans-serif; color: #ffd21f; -webkit-text-stroke: 1px #000; text-shadow: 3px 3px 0 #000');
+console.log('%cTiens, un curieux. Tape bob() pour voir.', 'font: 14px monospace; color: #7dff6b');
+window.bob = () => { unlock('console'); return '👀 Bob t’a vu. Il arrive.'; };
 
 // ---------- Hélicoptère ----------
 const heli = { ...makeHelicopter(), to: { ...HOME, pitch: 0, roll: 0 }, fresh: true, hp: HELI.hp, pilot: 0, bar: makeBar(2.6) };
@@ -464,8 +611,14 @@ function addOther(id) {
   hand.position.set(0.42, 1.05, -0.35);
   hand.scale.setScalar(1.3);
   group.add(body, tag, bar.group, hand);
+  let crown = null;
+  if (isCreator(label)) { // le créateur du jeu a droit à sa couronne
+    crown = makeCrown();
+    crown.position.y = 1.78;
+    group.add(crown);
+  }
   scene.add(group);
-  const o = { group, body, tag, bar, hand, held: -1, fresh: true };
+  const o = { group, body, tag, bar, hand, crown, held: -1, fresh: true };
   others.set(id, o);
   return o;
 }
@@ -481,7 +634,12 @@ function removeOther(id) {
 // ---------- Réseau ----------
 const me = { id: null, x: SIZE_X / 2, y: 0, z: SIZE_Z / 2, vy: 0, yaw: 0, pitch: 0, alive: false, grounded: true, stamina: 1, tired: false };
 const keys = new Set();
-let ws, joined = false, menuOpen = true, scareAudio = null, serverTime = 0, version = null;
+let ws, joined = false, menuOpen = true, scareAudio = null, serverTime = 0, version = null, clockOffset = 0;
+const gameTime = () => Date.now() + clockOffset; // heure du serveur, pour le cycle jour/nuit
+// Sensations : tremblement, balancement de la tête, atterrissage, records.
+const feel = { shake: 0, bob: 0, land: 0, fov: 78, nextBeat: 0, lastAlive: 0, kills: -1, streak: 0, streakAt: 0, recordShown: false, night: null };
+let best = Number(saved('best', 0)) || 0;
+const MILESTONES = [30, 60, 90, 120, 180, 240, 300, 420, 600];
 
 // ---------- Armes du joueur ----------
 let ammo = {}, weapon = null, firing = false, nextShot = 0, kick = 0;
@@ -503,7 +661,7 @@ function startRevenge(m) {
   const o = others.get(m.byId);
   if (!o) return;
   revenge = {
-    id: m.byId, at: o.group.position.clone(), yaw: o.yaw, angle: o.yaw, lookX: 0, lookY: 0,
+    id: m.byId, at: o.group.position.clone(), yaw: o.yaw, angle: o.yaw, lookX: 0, lookY: 0, eyes: 0,
     until: performance.now() + m.wait, nextThrow: performance.now() + 300,
   };
   firing = false;
@@ -572,7 +730,9 @@ function fire(now) {
   send({ type: 'shoot', weapon, yaw: me.yaw, pitch: me.pitch, t: serverTime - 70 });
   if (weapon === 'rifle') sounds.burst(me.id, null);
   else sounds.here(weapon);
+  if (fun.duck) synth.quack();
   kick = 1;
+  feel.shake = Math.max(feel.shake, weapon === 'shotgun' || weapon === 'launcher' ? 0.5 : 0.15);
   ammo[weapon]--;
   if (ammo[weapon] > 0) showAmmo();
   else equip(owned()[0] ?? null);
@@ -606,6 +766,7 @@ const handlers = {
   hello(m) {
     if (version && version !== m.version) location.reload(); // le jeu a été mis à jour
     version = m.version;
+    if (m.t) clockOffset = m.t - Date.now();
   },
   bots(m) {
     const ids = new Set(m.bots.map((b) => b.id));
@@ -615,8 +776,14 @@ const handlers = {
     showBotList(m.bots, m.custom);
   },
   players(m) {
+    const before = names;
     names = new Map(m.players.map((p) => [p.id, p.name]));
     for (const id of [...others.keys()]) if (!names.has(id)) removeOther(id);
+    for (const [id, name] of names) {
+      if (!isCreator(name) || !joined) continue;
+      if (id !== me.id && !before.has(id)) addFeed(`👑 ${name}, le créateur du jeu, est dans la partie !`);
+      unlock('romain');
+    }
   },
   welcome(m) { me.id = m.id; },
   full() {
@@ -646,6 +813,7 @@ const handlers = {
     stopRevenge();
     $('stains').replaceChildren();
     stopScareSound();
+    Object.assign(feel, { lastAlive: 0, recordShown: false, shake: 0 });
     ammo = {};
     equip(null);
     showHealth(PLAYER_HP);
@@ -690,20 +858,24 @@ const handlers = {
       $('hitmark').classList.toggle('kill', m.eyes);
       pulse('hitmark', 1, m.eyes ? 600 : 200);
       if (m.eyes) addFeed(`En plein dans les yeux de ${names.get(m.on) ?? 'ton tueur'} !`);
+      if (m.eyes && revenge && ++revenge.eyes >= 3) unlock('tomate');
     }
   },
   boom(m) {
     const at = new THREE.Vector3(m.x, m.y, m.z);
     effects.boom(at);
     if (joined) sounds.at('boom', at);
+    const d = camera.position.distanceTo(at);
+    if (joined && d < 30) feel.shake = Math.max(feel.shake, 1.2 * (1 - d / 30));
   },
-  hurt() { pulse('pain', 0.45, 300); },
+  hurt() { pulse('pain', 0.45, 300); feel.shake = Math.max(feel.shake, 0.6); },
   hit(m) {
     $('hitmark').classList.toggle('kill', m.killed);
     pulse('hitmark', 1, m.killed ? 500 : 200);
   },
   kill(m) { addFeed(`${m.by} a tué ${m.who}${m.bot ? ', de retour dans 15 s' : ''}`); },
   killed(m) {
+    endRun(m.time);
     me.alive = false;
     flying = null;
     equip(null);
@@ -714,6 +886,7 @@ const handlers = {
     $('scare').hidden = false;
   },
   caught(m) {
+    endRun(m.time);
     me.alive = false;
     flying = null;
     equip(null);
@@ -794,9 +967,49 @@ function addFeed(text) {
   setTimeout(() => li.remove(), 5000);
 }
 
+function endRun(ms) {
+  if (!(ms > best)) return;
+  best = ms;
+  save('best', ms);
+  showRecord();
+}
+const showRecord = () => { $('record').textContent = best ? `🏆 Ton record : ${(best / 1000).toFixed(1)} s` : ''; };
+
+// Paliers de survie, record battu en direct et séries de kills.
+function progress(alive, kills) {
+  const s = alive / 1000, prev = feel.lastAlive / 1000;
+  feel.lastAlive = alive;
+  if (me.alive && s > prev) {
+    for (const m of MILESTONES) if (prev < m && s >= m) {
+      banner(m % 60 === 0 ? `${m / 60} MIN` : `${m} S`, ['Pas mal.', 'Tu tiens bon !', 'Inarrêtable.', 'Les nextbots ragent.', 'Légende vivante.'][Math.min(4, MILESTONES.indexOf(m))], 'gold');
+      synth.milestone();
+    }
+    if (prev < 42 && s >= 42) { unlock('42'); addFeed('42 s : la réponse à la grande question de la vie.'); }
+    if (prev < 67 && s >= 67) { unlock('67'); addFeed('6️⃣7️⃣ SIX SEVEN !'); }
+    if (best > 10000 && !feel.recordShown && alive > best) {
+      feel.recordShown = true;
+      banner('NOUVEAU RECORD !', `Ancien : ${(best / 1000).toFixed(1)} s`, 'gold');
+      synth.record();
+      confetti($('confetti'), 60);
+    }
+  }
+  if (feel.kills >= 0 && kills > feel.kills) {
+    const now = performance.now();
+    feel.streak = now - feel.streakAt < 5000 ? feel.streak + (kills - feel.kills) : 1;
+    feel.streakAt = now;
+    const names = [null, null, 'DOUBLE KILL', 'TRIPLE KILL', 'MÉGA KILL', 'CARNAGE'];
+    if (feel.streak >= 2) { banner(names[Math.min(5, feel.streak)], `${feel.streak} d’affilée`, 'red'); synth.streak(feel.streak); }
+  }
+  feel.kills = kills;
+}
+
 function showScores(list) {
   const mine = list.find((p) => p[0] === me.id);
-  if (mine) $('timer').textContent = (mine[6] / 1000).toFixed(1);
+  if (mine) {
+    $('timer').textContent = (mine[6] / 1000).toFixed(1);
+    progress(mine[6], mine[9]);
+    $('timer').classList.toggle('record', best > 10000 && mine[6] > best);
+  }
   const rows = [...list].sort((a, b) => b[7] - a[7]).slice(0, 10).map((p) => {
     const li = document.createElement('li');
     if (p[0] === me.id) li.classList.add('me');
@@ -820,6 +1033,19 @@ $('volume').value = store.get('volume') ?? 0.7;
 const setVolume = () => { listener.setMasterVolume(Number($('volume').value)); store.set('volume', $('volume').value); };
 $('volume').oninput = setVolume;
 setVolume();
+// Réglages : sensibilité de la souris et champ de vision.
+$('sens').value = store.get('sens') ?? 1;
+$('fov').value = store.get('fov') ?? 78;
+const setOptions = () => {
+  store.set('sens', $('sens').value);
+  store.set('fov', $('fov').value);
+  $('sensOut').textContent = `×${Number($('sens').value).toFixed(1)}`;
+  $('fovOut').textContent = `${$('fov').value}°`;
+};
+$('sens').oninput = $('fov').oninput = setOptions;
+setOptions();
+showEggs();
+showRecord();
 
 const lockPointer = () => Promise.resolve($('view').requestPointerLock?.()).catch(() => {});
 function openMenu() {
@@ -946,6 +1172,7 @@ addEventListener('keydown', (e) => {
   const slot = /^Digit([1-4])$/.exec(e.code);
   if (slot && ammo[ORDER[slot[1] - 1]] > 0) equip(ORDER[slot[1] - 1]);
   if (e.code === 'KeyE' && !e.repeat && me.alive && (flying || nearHeli())) send({ type: 'board' });
+  if (e.code === 'KeyF' && !e.repeat && !me.alive) payRespects();
   keys.add(e.code);
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
@@ -967,8 +1194,9 @@ addEventListener('mousemove', (e) => {
     revenge.lookY = Math.max(-0.8, Math.min(0.8, revenge.lookY - e.movementY * 0.0022));
     return;
   }
-  me.yaw -= e.movementX * 0.0022;
-  me.pitch = Math.max(-1.5, Math.min(1.5, me.pitch - e.movementY * 0.0022));
+  const sens = 0.0022 * Number($('sens').value);
+  me.yaw -= e.movementX * sens;
+  me.pitch = Math.max(-1.5, Math.min(1.5, me.pitch - e.movementY * sens));
 });
 
 // ---------- Physique ----------
@@ -1003,6 +1231,8 @@ function movePlayer(dt) {
   if (me.stamina === 0) me.tired = true;
   else if (me.stamina > 0.3) me.tired = false;
 
+  me.sprinting = sprint;
+  me.moving = len > 0;
   const v = (sprint ? SPRINT : WALK) * dt;
   const sin = Math.sin(me.yaw), cos = Math.cos(me.yaw);
   const dx = (-sin * f + cos * s) * v, dz = (-cos * f - sin * s) * v;
@@ -1010,9 +1240,10 @@ function movePlayer(dt) {
   if (!blocked(me.x, me.z + dz, me.y)) me.z += dz;
 
   const jump = me.grounded && on('Space');
-  if (jump) me.vy = JUMP;
+  if (jump) me.vy = JUMP * (gravityScale < 1 ? 0.8 : 1);
   const floor = floorUnder(me.x, me.z, me.y + step());
-  me.vy -= GRAVITY * dt;
+  me.vy -= GRAVITY * gravityScale * dt;
+  const fall = me.vy, wasGrounded = me.grounded;
   let y = me.y + me.vy * dt;
   if (me.vy > 0) { // tête contre un plafond
     const roof = Math.min(...corners(me.x, me.z).flatMap(([a, b]) => spans(a, b)).map(([lo]) => lo).filter((lo) => lo >= me.y + HEIGHT - 0.01));
@@ -1023,6 +1254,64 @@ function movePlayer(dt) {
   me.y = y;
   me.grounded = stick || me.y <= floor;
   if (me.grounded) { me.y = floor; me.vy = 0; }
+  if (me.grounded && !wasGrounded && fall < -6) { // atterrissage : la caméra plonge un peu
+    feel.land = Math.min(0.35, -fall * 0.02);
+    synth.land(-fall);
+    if (fall < -16) feel.shake = Math.max(feel.shake, 0.4);
+  }
+}
+
+// ---------- Ambiance et secrets, à chaque image ----------
+const camDir = new THREE.Vector3();
+function updateFun(now, dt, nearest) {
+  const playing = joined && me.alive;
+  // Jour et nuit
+  sky.update(camera, gameTime());
+  const night = sky.night, dark = night > 0.5;
+  if (joined && feel.night !== null && feel.night !== dark) {
+    if (dark) { banner('LA NUIT TOMBE', 'Les nextbots accélèrent…', 'night'); synth.whoosh(); }
+    else banner('LE JOUR SE LÈVE', 'Les nextbots ralentissent', 'gold');
+  }
+  feel.night = dark;
+  torch.intensity = playing && !flying && !revenge ? night * 16 : 0;
+
+  // Champ de vision : s'élargit en sprint.
+  const fov = Number($('fov').value) + (playing && !flying && me.sprinting && me.moving ? 9 : 0);
+  feel.fov += (fov - feel.fov) * (1 - Math.exp(-6 * dt));
+  if (Math.abs(camera.fov - feel.fov) > 0.01) { camera.fov = feel.fov; camera.updateProjectionMatrix(); }
+
+  // Le cœur s'emballe quand un nextbot approche.
+  if (playing && nearest < 14 && now > feel.nextBeat) {
+    const level = 1 - nearest / 14;
+    synth.heartbeat(level);
+    feel.nextBeat = now + 950 - level * 600;
+  }
+  if (playing && nearest < 6) feel.shake = Math.max(feel.shake, (1 - nearest / 6) * 0.45);
+
+  // Canards, OVNI et lune
+  world.update(now);
+  if (playing && !flying) for (const d of world.ducks) {
+    if (!ducksFound.has(d.i) && Math.hypot(me.x - d.x, me.z - d.z) < 1.6 && Math.abs(me.y - d.y) < 1.8) collectDuck(d.i);
+  }
+  const u = world.ufo.group.position;
+  ufoHum.set(joined ? Math.max(0, 1 - camera.position.distanceTo(u) / 45) : 0, Math.sin(now / 700));
+  if (playing && !eggs.has('ovni') && Math.hypot(me.x - u.x, me.y - u.y, me.z - u.z) < UFO.reach) {
+    unlock('ovni');
+    addFeed('👽 Les extraterrestres te saluent. Ils ont peur de Bob, eux aussi.');
+  }
+  if (joined && night > 0.6 && !eggs.has('moon')) {
+    camera.getWorldDirection(camDir);
+    if (camDir.dot(sky.moonDir) > 0.995) { unlock('moon'); addFeed('🌕 La lune a un drôle de visage, non ?'); }
+  }
+
+  // Fiesta : lumière arc-en-ciel, nextbots qui changent de couleur et confettis.
+  if (fun.fiesta && now > fun.fiesta) { fun.fiesta = 0; fun.stopMusic?.(); fun.stopMusic = null; }
+  if (fun.fiesta) {
+    hemi.color.setHSL((now / 1500) % 1, 0.9, 0.6);
+    let i = 0;
+    for (const b of bots.values()) b.sprite.material.color.setHSL((now / 600 + i++ * 0.3) % 1, 1, 0.65);
+    if (Math.random() < dt * 2) confetti($('confetti'), 10);
+  }
 }
 
 // ---------- Boucle ----------
@@ -1043,9 +1332,25 @@ renderer.setAnimationLoop((now) => {
     if (revenge) updateRevenge(now, dt);
     else if (flying) heliCamera();
     else {
-      camera.position.set(me.x, me.y + EYE, me.z);
-      camera.rotation.set(me.pitch, me.yaw, 0);
+      // Balancement de la tête et bruits de pas.
+      const moving = me.alive && me.grounded && me.moving;
+      if (moving) {
+        const before = feel.bob;
+        feel.bob += dt * (me.sprinting ? 14 : 10);
+        if (Math.floor(before / Math.PI) !== Math.floor(feel.bob / Math.PI)) synth.step(me.sprinting);
+      } else feel.bob += (Math.round(feel.bob / Math.PI) * Math.PI - feel.bob) * k;
+      feel.land *= Math.exp(-8 * dt);
+      const amp = me.sprinting ? 0.075 : 0.045;
+      camera.position.set(me.x, me.y + EYE + Math.abs(Math.sin(feel.bob)) * amp - feel.land, me.z);
+      camera.rotation.set(me.pitch, me.yaw, Math.sin(feel.bob) * amp * 0.12);
     }
+    // Tremblement de l'écran (explosions, coups, nextbot tout proche).
+    if (feel.shake > 0.01) {
+      const s = feel.shake * feel.shake * 0.05;
+      camera.rotation.x += (Math.random() - 0.5) * s;
+      camera.rotation.y += (Math.random() - 0.5) * s;
+    }
+    feel.shake *= Math.exp(-5 * dt);
     if (me.alive) { if (flying) fireGun(now); else fire(now); }
     kick *= Math.exp(-12 * dt);
     if (weapon) {
@@ -1098,6 +1403,7 @@ renderer.setAnimationLoop((now) => {
   }
 
   $('danger').style.opacity = joined && me.alive ? Math.max(0, Math.min(0.8, 1 - nearest / 16)) : 0;
+  updateFun(now, dt, nearest);
   $('stamina').firstElementChild.style.transform = `scaleX(${me.stamina})`;
   $('stamina').style.opacity = me.tired ? 0.5 : 1;
   renderer.render(scene, camera);
